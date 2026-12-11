@@ -3,18 +3,20 @@ import yt_dlp
 import os
 from pathlib import Path
 
-def baixar_youtube(url, formato="mp3", pasta_destino="Downloads"):
+# Evita erro de encoding ao imprimir acentos/✓ no console do Windows
+# (sem console, ex. rodando com pythonw, sys.stdout é None)
+if sys.stdout is not None:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    formato = formato.lower().strip().lstrip('.')
-    if formato not in ("mp3", "mp4"):
-        print(f"Formato inválido: {formato!r}. Use 'mp3' ou 'mp4'.")
-        return
 
-    Path(pasta_destino).mkdir(exist_ok=True)
-
+def montar_opcoes(formato, pasta_destino):
+    """Opções do yt-dlp para baixar em mp3 ou mp4. Usado pelo terminal e pela interface."""
     ydl_opts = {
         'outtmpl': os.path.join(pasta_destino, '%(title)s.%(ext)s'),
-        'noplaylist': True,  
+        'noplaylist': True,
+        # O YouTube exige resolver desafios em JavaScript; sem isso dá 403.
+        # yt-dlp usa só o Deno por padrão, então habilitamos o Node também.
+        'js_runtimes': {'deno': {}, 'node': {}},
     }
 
     if formato == "mp3":
@@ -29,8 +31,20 @@ def baixar_youtube(url, formato="mp3", pasta_destino="Downloads"):
     else:
         ydl_opts.update({
             'format': 'bestvideo+bestaudio/best',  
-            'merge_output_format': 'mp4',  
+            'merge_output_format': 'mp4',
         })
+    return ydl_opts
+
+
+def baixar_youtube(url, formato="mp3", pasta_destino="Downloads"):
+
+    formato = formato.lower().strip().lstrip('.')
+    if formato not in ("mp3", "mp4"):
+        print(f"Formato inválido: {formato!r}. Use 'mp3' ou 'mp4'.")
+        return
+
+    Path(pasta_destino).mkdir(exist_ok=True)
+    ydl_opts = montar_opcoes(formato, pasta_destino)
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
